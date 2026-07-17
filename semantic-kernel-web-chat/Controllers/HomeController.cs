@@ -35,22 +35,298 @@ public class HomeController : Controller
     public async Task<IActionResult> Chat(
         [FromForm] ChatModel model,
         [FromServices] Kernel kernel,
-        [FromServices] PromptExecutionSettings promptSettings)
+        [FromServices] PromptExecutionSettings promptSettings,
+        [FromServices] IWebHostEnvironment environment)
     {
         if (!ModelState.IsValid)
             return BadRequest(ModelState);
 
+        if (string.IsNullOrWhiteSpace(model.Prompt))
+            return BadRequest("Prompt is required.");
+
         var chatService = kernel.GetRequiredService<IChatCompletionService>();
-
-        model.ChatHistory.AddUserMessage(model.Prompt!);
         var history = new ChatHistory(model.ChatHistory);
+        var imagePath = await TryResolveImagePathAsync(model.Prompt, environment.ContentRootPath, model.ChatHistory, kernel);
+        PromptExecutionSettings effectivePromptSettings = promptSettings;
 
-        var response = await chatService.GetChatMessageContentAsync(history, promptSettings, kernel);
+        if (imagePath is not null)
+        {
+            byte[] imageBytes = await System.IO.File.ReadAllBytesAsync(imagePath);
+
+            history.AddUserMessage([
+                new TextContent(model.Prompt),
+                new ImageContent(imageBytes, GetImageMimeType(imagePath))
+            ]);
+
+            model.ChatHistory.AddUserMessage($"{model.Prompt}{Environment.NewLine}[Image loaded from MCP file root: {Path.GetFileName(imagePath)}]");
+
+            effectivePromptSettings = new OpenAIPromptExecutionSettings
+            {
+                Temperature = 0.75
+            };
+        }
+        else
+        {
+            model.ChatHistory.AddUserMessage(model.Prompt!);
+            history.AddUserMessage(model.Prompt!);
+        }
+
+        var response = await chatService.GetChatMessageContentAsync(history, effectivePromptSettings, kernel);
 
         model.ChatHistory.Add(response);
         model.Prompt = string.Empty;
 
         return PartialView("ChatHistoryPartialView", model);
+    }
+
+    private static async Task<string?> TryResolveImagePathAsync(string prompt, string contentRootPath, ChatHistory chatHistory, Kernel kernel)
+    {
+        if (!PromptRefersToImage(prompt))
+        {
+            return null;
+        }
+
+        string dataRoot = Path.Combine(contentRootPath, "Data");
+        if (!Directory.Exists(dataRoot))
+        {
+            return null;
+        }
+
+        var candidateTokens = ExtractCandidatePaths(prompt).ToList();
+
+        foreach (var candidate in candidateTokens)
+        {
+            string normalizedCandidate = candidate.Replace('/', Path.DirectorySeparatorChar)
+                .Replace('\\', Path.DirectorySeparatorChar)
+                .TrimStart(Path.DirectorySeparatorChar);
+
+            string fullPath = Path.GetFullPath(Path.Combine(dataRoot, normalizedCandidate));
+            if (!fullPath.StartsWith(dataRoot, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (System.IO.File.Exists(fullPath) && IsSupportedImageExtension(fullPath))
+            {
+                return fullPath;
+            }
+        }
+
+        var availableImages = await TryGetAvailableImagesFromMcpAsync(kernel, dataRoot);
+
+        if (availableImages.Count == 1 && RefersToPreviouslyMentionedImage(prompt, chatHistory))
+        {
+            return availableImages[0];
+        }
+
+        foreach (var image in availableImages)
+        {
+            string fileName = Path.GetFileName(image);
+            string relativePath = Path.GetRelativePath(dataRoot, image).Replace('\\', '/');
+
+            if (prompt.Contains(fileName, StringComparison.OrdinalIgnoreCase) ||
+                prompt.Contains(relativePath, StringComparison.OrdinalIgnoreCase))
+            {
+                return image;
+            }
+        }
+
+        return null;
+    }
+
+    private static async Task<List<string>> TryGetAvailableImagesFromMcpAsync(Kernel kernel, string dataRoot)
+    {
+        string[] candidateFunctions =
+        [
+            "directory_tree",
+            "list_directory",
+            "search_files"
+        ];
+
+        foreach (var functionName in candidateFunctions)
+        {
+            var function = TryGetKernelFunction(kernel, "FileSystem", functionName);
+            if (function is null)
+            {
+                continue;
+            }
+
+            try
+            {
+                var arguments = BuildKernelArguments(functionName, dataRoot);
+                var result = await kernel.InvokeAsync(function, arguments);
+                var content = result.ToString();
+                var images = ExtractImagePathsFromToolOutput(content, dataRoot);
+
+                if (images.Count > 0)
+                {
+                    return images;
+                }
+            }
+            catch
+            {
+                // Fall through to the next MCP tool shape or the local fallback.
+            }
+        }
+
+        return Directory
+            .EnumerateFiles(dataRoot, "*.*", SearchOption.AllDirectories)
+            .Where(IsSupportedImageExtension)
+            .ToList();
+    }
+
+    private static KernelFunction? TryGetKernelFunction(Kernel kernel, string pluginName, string functionName)
+    {
+        try
+        {
+            return kernel.Plugins.GetFunction(pluginName, functionName);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static KernelArguments BuildKernelArguments(string functionName, string dataRoot)
+    {
+        return functionName switch
+        {
+            "search_files" => new KernelArguments
+            {
+                ["path"] = dataRoot,
+                ["pattern"] = ".png"
+            },
+            _ => new KernelArguments
+            {
+                ["path"] = dataRoot
+            }
+        };
+    }
+
+    private static List<string> ExtractImagePathsFromToolOutput(string? content, string dataRoot)
+    {
+        if (string.IsNullOrWhiteSpace(content))
+        {
+            return [];
+        }
+
+        var matches = System.Text.RegularExpressions.Regex.Matches(
+            content,
+            @"[\w\-.\\/]+?\.(png|jpg|jpeg|gif|webp|bmp)",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+        var results = new List<string>();
+
+        foreach (System.Text.RegularExpressions.Match match in matches)
+        {
+            if (!match.Success)
+            {
+                continue;
+            }
+
+            string normalizedCandidate = match.Value
+                .Replace('/', Path.DirectorySeparatorChar)
+                .Replace('\\', Path.DirectorySeparatorChar)
+                .Trim('"')
+                .TrimStart(Path.DirectorySeparatorChar);
+
+            string fullPath = Path.IsPathRooted(normalizedCandidate)
+                ? Path.GetFullPath(normalizedCandidate)
+                : Path.GetFullPath(Path.Combine(dataRoot, normalizedCandidate));
+
+            if (!fullPath.StartsWith(dataRoot, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (System.IO.File.Exists(fullPath) && IsSupportedImageExtension(fullPath) && !results.Contains(fullPath, StringComparer.OrdinalIgnoreCase))
+            {
+                results.Add(fullPath);
+            }
+        }
+
+        return results;
+    }
+
+    private static bool PromptRefersToImage(string prompt)
+    {
+        string[] imageKeywords =
+        [
+            "zdjęcie",
+            "zdjęciu",
+            "obraz",
+            "obrazie",
+            "grafik",
+            "grafice",
+            "plik",
+            "pliku",
+            "image",
+            "photo",
+            "picture"
+        ];
+
+        return imageKeywords.Any(keyword => prompt.Contains(keyword, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static bool RefersToPreviouslyMentionedImage(string prompt, ChatHistory chatHistory)
+    {
+        string[] imageKeywords =
+        [
+            "zdjęcie",
+            "zdjęciu",
+            "obraz",
+            "obrazie",
+            "grafik",
+            "grafice",
+            "plik",
+            "pliku",
+            "image",
+            "photo",
+            "picture"
+        ];
+
+        bool promptRefersToImage = PromptRefersToImage(prompt);
+        if (!promptRefersToImage)
+        {
+            return false;
+        }
+
+        return chatHistory.Any(message =>
+            !string.IsNullOrWhiteSpace(message.Content) &&
+            imageKeywords.Any(keyword => message.Content.Contains(keyword, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    private static IEnumerable<string> ExtractCandidatePaths(string prompt)
+    {
+        var matches = System.Text.RegularExpressions.Regex.Matches(
+            prompt,
+            @"[\w\-.\\/]+\.(png|jpg|jpeg|gif|webp|bmp)",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+        foreach (System.Text.RegularExpressions.Match match in matches)
+        {
+            if (match.Success)
+            {
+                yield return match.Value;
+            }
+        }
+    }
+
+    private static bool IsSupportedImageExtension(string path)
+    {
+        return Path.GetExtension(path).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg" or ".gif" or ".webp" or ".bmp";
+    }
+
+    private static string GetImageMimeType(string imagePath)
+    {
+        return Path.GetExtension(imagePath).ToLowerInvariant() switch
+        {
+            ".png" => "image/png",
+            ".gif" => "image/gif",
+            ".webp" => "image/webp",
+            ".bmp" => "image/bmp",
+            _ => "image/jpeg"
+        };
     }
 
     /// <summary>

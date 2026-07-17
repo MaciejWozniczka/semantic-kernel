@@ -30,4 +30,5 @@ public class ChatModel
     /// Treść promptu wpisanego przez użytkownika.
     /// </summary>
     public string Prompt { get; set; } = string.Empty;
+
 }

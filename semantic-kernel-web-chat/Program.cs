@@ -28,7 +28,13 @@ public class Program
 
         // Dodawanie serwerów MCP
         await AddFIleSystemMcpServer(kernelBuilder);
+        await AddGithubMcpServer(kernelBuilder, builder.Configuration.GetValue<string>("Github:Token"));
+        await AddSerpApiMcpServer(
+            kernelBuilder,
+            builder.Configuration.GetValue<string>("SerpApi:ApiKey"),
+            builder.Configuration.GetValue<string>("SerpApi:Endpoint"));
 
+        // Dodawanie api
         var customerPlugin = await OpenApiKernelPluginFactory.CreateFromOpenApiAsync(
             pluginName: "customers",
             uri: new Uri("https://localhost:7049/swagger/v1/swagger.json"));
@@ -87,5 +93,51 @@ public class Program
         var tools = await mcpClient.ListToolsAsync();
 
         kernelBuilder.Plugins.AddFromFunctions("FileSystem", tools.Select(s => s.AsKernelFunction()));
+    }
+
+    private static async Task AddGithubMcpServer(IKernelBuilder kernelBuilder, string token)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            return;
+        }
+
+        var mcpClient = await McpClient.CreateAsync(new HttpClientTransport(new()
+        {
+            Name = "Github",
+            Endpoint = new Uri("https://api.githubcopilot.com/mcp/"),
+            AdditionalHeaders = new Dictionary<string, string>
+            {
+                ["Authorization"] = $"Bearer {token}"
+            }
+        }));
+
+        var tools = await mcpClient.ListToolsAsync();
+
+        kernelBuilder.Plugins.AddFromFunctions("Github", tools.Select(s => s.AsKernelFunction()));
+    }
+
+    private static async Task AddSerpApiMcpServer(IKernelBuilder kernelBuilder, string? apiKey, string? endpoint)
+    {
+        if (string.IsNullOrWhiteSpace(apiKey))
+        {
+            return;
+        }
+
+        var mcpClient = await McpClient.CreateAsync(new HttpClientTransport(new()
+        {
+            Name = "SerpApi",
+            Endpoint = new Uri(string.IsNullOrWhiteSpace(endpoint)
+                ? "https://mcp.serpapi.com/mcp"
+                : endpoint),
+            AdditionalHeaders = new Dictionary<string, string>
+            {
+                ["Authorization"] = $"Bearer {apiKey}"
+            }
+        }));
+
+        var tools = await mcpClient.ListToolsAsync();
+
+        kernelBuilder.Plugins.AddFromFunctions("SerpApi", tools.Select(s => s.AsKernelFunction()));
     }
 }
