@@ -1,4 +1,4 @@
-// Global using directives
+// Globalne dyrektywy using
 
 global using System.ComponentModel;
 global using System.Diagnostics;

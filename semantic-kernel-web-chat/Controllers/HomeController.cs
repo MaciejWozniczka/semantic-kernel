@@ -1,7 +1,14 @@
 namespace Chat.Controllers;
 
+/// <summary>
+/// Obsługuje ekran główny i przebieg rozmowy w czacie.
+/// </summary>
 public class HomeController : Controller
 {
+    /// <summary>
+    /// Wyświetla stronę startową czatu.
+    /// </summary>
+    /// <returns>Widok główny czatu.</returns>
     [HttpGet]
     public IActionResult Index()
     {
@@ -9,11 +16,18 @@ public class HomeController : Controller
         return View(model);
     }
 
+    /// <summary>
+    /// Przetwarza wiadomość użytkownika i zwraca zaktualizowaną historię rozmowy.
+    /// </summary>
+    /// <param name="model">Model czatu przesłany z formularza.</param>
+    /// <param name="kernel">Instancja Semantic Kernel.</param>
+    /// <param name="promptSettings">Ustawienia wykonania promptu.</param>
+    /// <returns>Widok częściowy z historią rozmowy.</returns>
     [HttpPost]
     public async Task<IActionResult> Chat(
-        [FromForm]      ChatModel model,
-        [FromServices]  Kernel kernel,
-        [FromServices]  PromptExecutionSettings promptSettings)
+        [FromForm] ChatModel model,
+        [FromServices] Kernel kernel,
+        [FromServices] PromptExecutionSettings promptSettings)
     {
         if (!ModelState.IsValid)
             return BadRequest(ModelState);
@@ -23,15 +37,18 @@ public class HomeController : Controller
         model.ChatHistory.AddUserMessage(model.Prompt!);
         var history = new ChatHistory(model.ChatHistory);
 
-        var response = await chatService.GetChatMessageContentAsync(history,promptSettings,kernel);
+        var response = await chatService.GetChatMessageContentAsync(history, promptSettings, kernel);
 
         model.ChatHistory.Add(response);
         model.Prompt = string.Empty;
 
         return PartialView("ChatHistoryPartialView", model);
-
     }
 
+    /// <summary>
+    /// Wyświetla widok błędu dla bieżącego żądania.
+    /// </summary>
+    /// <returns>Widok błędu.</returns>
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
     public IActionResult Error()
     {

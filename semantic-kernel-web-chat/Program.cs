@@ -1,18 +1,25 @@
 namespace Chat;
 
+/// <summary>
+/// Punkt wejścia aplikacji webowej czatu opartego o Semantic Kernel.
+/// </summary>
 public class Program
 {
+    /// <summary>
+    /// Konfiguruje usługi, wtyczki i potok HTTP aplikacji.
+    /// </summary>
+    /// <param name="args">Argumenty przekazane przy uruchomieniu aplikacji.</param>
     public static async Task Main(string[] args)
     {
         var builder = WebApplication.CreateBuilder(args);
         builder.AddServiceDefaults();
 
-        //Add Model Binder for SK AuthorRole
+        // Dodaje binder modelu dla typu AuthorRole używanego przez Semantic Kernel.
         builder.Services.AddControllersWithViews(options => {
             options.ModelBinderProviders.Insert(0, new AuthorRoleBinderProvider());
         }).AddRazorRuntimeCompilation();
 
-        //Add Semantic Kernel
+        // Rejestruje Semantic Kernel i lokalne wtyczki.
         var kernelBuilder = builder.Services.AddKernel();
 
         kernelBuilder.Plugins.AddFromType<GetDateTime>();
@@ -24,16 +31,16 @@ public class Program
 
         kernelBuilder.Plugins.Add(customerPlugin);
 
-        //Add Azure OpenAI Service
+        // Rejestruje usługę Azure OpenAI odpowiedzialną za odpowiedzi czatu.
         builder.Services.AddAzureOpenAIChatCompletion(
             deploymentName: builder.Configuration.GetValue<string>("AzureOpenAI:DeploymentName")!,
             endpoint: builder.Configuration.GetValue<string>("AzureOpenAI:Endpoint")!,
             apiKey: builder.Configuration.GetValue<string>("AzureOpenAI:ApiKey")!);
 
-        // Enable concurrent invocation of functions to get the latest news and the current time.
+        // Pozwala modelowi wywoływać wiele funkcji równolegle.
         FunctionChoiceBehaviorOptions options = new() { AllowConcurrentInvocation = true };
 
-        builder.Services.AddTransient<PromptExecutionSettings>( _ => new OpenAIPromptExecutionSettings {
+        builder.Services.AddTransient<PromptExecutionSettings>(_ => new OpenAIPromptExecutionSettings {
             Temperature = 0.75,
             FunctionChoiceBehavior = FunctionChoiceBehavior.Auto(options: options)
         });
@@ -42,11 +49,11 @@ public class Program
 
         app.MapDefaultEndpoints();
 
-        // Configure the HTTP request pipeline.
+        // Konfiguruje potok obsługi żądań HTTP.
         if (!app.Environment.IsDevelopment())
         {
             app.UseExceptionHandler("/Home/Error");
-            // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
+            // Domyślna wartość HSTS wynosi 30 dni i może zostać zmieniona dla produkcji.
             app.UseHsts();
         }
 

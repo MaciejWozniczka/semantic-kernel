@@ -5,7 +5,7 @@ using System.Reflection;
 var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
 
-// Add services to the container.
+// Rejestruje usługi aplikacji w kontenerze DI.
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
@@ -17,25 +17,25 @@ builder.Services.AddSwaggerGen(c =>
         Description = "A simple API to manage customer data"
     });
 
-    // Set the comments path for the Swagger JSON and UI.
+    // Wskazuje plik XML z komentarzami używany przez Swaggera.
     var xmlFile = $"{Assembly.GetExecutingAssembly().GetName().Name}.xml";
     var xmlPath = Path.Combine(AppContext.BaseDirectory, xmlFile);
     c.IncludeXmlComments(xmlPath);
 });
 
-// Register the CustomerRepository as a singleton since it's our in-memory database
+// Rejestruje repozytorium klientów jako singleton, bo działa jak pamięciowa baza danych.
 builder.Services.AddSingleton<CustomerRepository>();
 
 var app = builder.Build();
 
 app.MapDefaultEndpoints();
 
-// Configure the HTTP request pipeline.
+// Konfiguruje potok obsługi żądań HTTP.
 app.UseSwagger();
 app.UseSwaggerUI(c =>
 {
     c.SwaggerEndpoint("/swagger/v1/swagger.json", "Customer API V1");
-    c.RoutePrefix = string.Empty; // Serve the Swagger UI at the root
+    c.RoutePrefix = string.Empty; // Udostępnia Swagger UI pod adresem głównym aplikacji.
 });
 
 app.UseHttpsRedirection();

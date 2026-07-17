@@ -1,15 +1,21 @@
-﻿namespace Chat.ModelBinders;
+namespace Chat.ModelBinders;
 
+/// <summary>
+/// Odtwarza obiekt <see cref="AuthorRole"/> z wartości przesłanej w formularzu.
+/// </summary>
 public class AuthorRoleModelBinder : IModelBinder
 {
+    /// <summary>
+    /// Wiąże wartość pola formularza z instancją <see cref="AuthorRole"/>.
+    /// </summary>
+    /// <param name="bindingContext">Kontekst bindowania modelu.</param>
     public Task BindModelAsync(ModelBindingContext bindingContext)
     {
-
         ArgumentNullException.ThrowIfNull(bindingContext);
 
         var modelName = bindingContext.ModelName;
 
-        // Try to fetch the value of the argument by name
+        // Próbuje pobrać wartość argumentu na podstawie jego nazwy.
         var valueProviderResult = bindingContext.ValueProvider.GetValue(modelName);
 
         if (valueProviderResult == ValueProviderResult.None)
@@ -21,7 +27,7 @@ public class AuthorRoleModelBinder : IModelBinder
 
         var value = valueProviderResult.FirstValue;
 
-        // Check if the argument value is null or empty
+        // Kończy działanie, jeśli wartość nie została przesłana.
         if (string.IsNullOrEmpty(value))
         {
             return Task.CompletedTask;
@@ -31,18 +37,17 @@ public class AuthorRoleModelBinder : IModelBinder
 
         //if (!AuthorRole.TryParse(value, out var id))
         //{
-        //    // Non-integer arguments result in model state errors
+        //    // Nieprawidłowa wartość skutkowałaby błędem stanu modelu.
         //    bindingContext.ModelState.TryAddModelError(
         //        modelName, "Author Id must be an integer.");
 
         //    return Task.CompletedTask;
         //}
 
-        //// Model will be null if not found, including for
-        //// out of range id values (0, -3, etc.)
+        //// Model byłby pusty, jeśli nie znaleziono wartości
+        //// albo gdy identyfikator byłby spoza dozwolonego zakresu.
         //var model = _context.Authors.Find(id);
         //bindingContext.Result = ModelBindingResult.Success(model);
         return Task.CompletedTask;
-
     }
 }

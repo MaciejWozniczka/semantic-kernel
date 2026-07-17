@@ -2,28 +2,57 @@ using Customer.API.Models;
 
 namespace Customer.API.Services;
 
+/// <summary>
+/// Udostępnia pamięciowe repozytorium klientów dla przykładowego API.
+/// </summary>
 public class CustomerRepository
 {
     private readonly List<Models.Customer> _customers;
 
+    /// <summary>
+    /// Inicjalizuje repozytorium przykładowymi danymi klientów.
+    /// </summary>
     public CustomerRepository()
     {
         _customers = GenerateCustomers();
     }
 
+    /// <summary>
+    /// Zwraca wszystkich klientów.
+    /// </summary>
+    /// <returns>Kolekcja wszystkich klientów.</returns>
     public IEnumerable<Models.Customer> GetAll() => _customers;
 
+    /// <summary>
+    /// Wyszukuje klienta po identyfikatorze.
+    /// </summary>
+    /// <param name="id">Identyfikator klienta.</param>
+    /// <returns>Znaleziony klient albo <c>null</c>.</returns>
     public Models.Customer? GetById(int id) => _customers.FirstOrDefault(c => c.Id == id);
 
+    /// <summary>
+    /// Wyszukuje klientów, których nazwa zawiera podany fragment.
+    /// </summary>
+    /// <param name="companyName">Fragment nazwy firmy.</param>
+    /// <returns>Pasujący klienci.</returns>
     public IEnumerable<Models.Customer> SearchByName(string companyName) =>
         _customers.Where(c => c.Name.Contains(companyName, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>
+    /// Dodaje nowego klienta do repozytorium.
+    /// </summary>
+    /// <param name="customer">Klient do dodania.</param>
     public void Add(Models.Customer customer)
     {
         customer.Id = _customers.Any() ? _customers.Max(c => c.Id) + 1 : 1;
         _customers.Add(customer);
     }
 
+    /// <summary>
+    /// Aktualizuje istniejącego klienta.
+    /// </summary>
+    /// <param name="customer">Dane klienta do zapisania.</param>
+    /// <returns><c>true</c>, jeśli klient został znaleziony i zaktualizowany.</returns>
     public bool Update(Models.Customer customer)
     {
         var index = _customers.FindIndex(c => c.Id == customer.Id);
@@ -33,6 +62,11 @@ public class CustomerRepository
         return true;
     }
 
+    /// <summary>
+    /// Usuwa klienta o wskazanym identyfikatorze.
+    /// </summary>
+    /// <param name="id">Identyfikator klienta do usunięcia.</param>
+    /// <returns><c>true</c>, jeśli klient został znaleziony i usunięty.</returns>
     public bool Delete(int id)
     {
         var customer = _customers.FirstOrDefault(c => c.Id == id);
@@ -42,6 +76,10 @@ public class CustomerRepository
         return true;
     }
 
+    /// <summary>
+    /// Generuje przykładowe dane startowe dla pamięciowego repozytorium.
+    /// </summary>
+    /// <returns>Lista przykładowych klientów.</returns>
     private List<Models.Customer> GenerateCustomers()
     {
         var customers = new List<Models.Customer>

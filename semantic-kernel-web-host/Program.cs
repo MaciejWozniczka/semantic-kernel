@@ -1,9 +1,9 @@
 var builder = DistributedApplication.CreateBuilder(args);
 
-// Add the Customer API first so the chat app can depend on it.
+// Najpierw uruchamiamy API klientów, aby aplikacja czatu mogła z niego korzystać.
 var customerApi = builder.AddProject<Projects.semantic_kernel_web_customer_api>("customerapi");
 
-// Start the chat application only after the API is ready.
+// Aplikację czatu uruchamiamy dopiero po gotowości API.
 builder.AddProject<Projects.semantic_kernel_web_chat>("chat")
     .WaitFor(customerApi);
 

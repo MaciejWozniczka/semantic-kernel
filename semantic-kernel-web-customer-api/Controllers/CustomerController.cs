@@ -6,7 +6,7 @@ using System.ComponentModel;
 namespace Customer.API.Controllers;
 
 /// <summary>
-/// Manages customer information and operations
+/// Zarządza danymi klientów oraz operacjami wykonywanymi na nich.
 /// </summary>
 [ApiController]
 [Route("api/[controller]")]
@@ -16,6 +16,11 @@ public class CustomerController : ControllerBase
     private readonly CustomerRepository _repository;
     private readonly ILogger<CustomerController> _logger;
 
+    /// <summary>
+    /// Tworzy kontroler odpowiedzialny za obsługę klientów.
+    /// </summary>
+    /// <param name="repository">Repozytorium przechowujące dane klientów.</param>
+    /// <param name="logger">Logger kontrolera.</param>
     public CustomerController(CustomerRepository repository, ILogger<CustomerController> logger)
     {
         _repository = repository;
@@ -23,10 +28,10 @@ public class CustomerController : ControllerBase
     }
 
     /// <summary>
-    /// Retrieves all customers
+    /// Pobiera wszystkich klientów.
     /// </summary>
-    /// <returns>A list of all customers</returns>
-    /// <response code="200">Returns the list of customers</response>
+    /// <returns>Lista wszystkich klientów.</returns>
+    /// <response code="200">Zwraca listę klientów.</response>
     [HttpGet]
     [ProducesResponseType(typeof(IEnumerable<Models.Customer>), StatusCodes.Status200OK)]
     public IActionResult GetAll()
@@ -35,12 +40,12 @@ public class CustomerController : ControllerBase
     }
 
     /// <summary>
-    /// Retrieves a specific customer by ID
+    /// Pobiera klienta na podstawie identyfikatora.
     /// </summary>
-    /// <param name="id">The ID of the customer to retrieve</param>
-    /// <returns>The requested customer</returns>
-    /// <response code="200">Returns the requested customer</response>
-    /// <response code="404">If the customer is not found</response>
+    /// <param name="id">Identyfikator klienta do pobrania.</param>
+    /// <returns>Dane wskazanego klienta.</returns>
+    /// <response code="200">Zwraca wskazanego klienta.</response>
+    /// <response code="404">Zwraca, gdy klient nie został znaleziony.</response>
     [HttpGet("{id:int}")]
     [ProducesResponseType(typeof(Models.Customer), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -52,11 +57,11 @@ public class CustomerController : ControllerBase
     }
 
     /// <summary>
-    /// Searches for customers by company name
+    /// Wyszukuje klientów po nazwie firmy.
     /// </summary>
-    /// <param name="companyName">The company name to search for</param>
-    /// <returns>A list of matching customers</returns>
-    /// <response code="200">Returns the list of matching customers</response>
+    /// <param name="companyName">Nazwa firmy używana do wyszukiwania.</param>
+    /// <returns>Lista pasujących klientów.</returns>
+    /// <response code="200">Zwraca listę znalezionych klientów.</response>
     [HttpGet("search")]
     [ProducesResponseType(typeof(IEnumerable<Models.Customer>), StatusCodes.Status200OK)]
     public IActionResult Search([FromQuery] string companyName)
@@ -65,12 +70,12 @@ public class CustomerController : ControllerBase
     }
 
     /// <summary>
-    /// Creates a new customer
+    /// Tworzy nowego klienta.
     /// </summary>
-    /// <param name="customer">The customer information to create</param>
-    /// <returns>The created customer</returns>
-    /// <response code="201">Returns the newly created customer</response>
-    /// <response code="400">If the customer data is invalid</response>
+    /// <param name="customer">Dane klienta do utworzenia.</param>
+    /// <returns>Utworzony klient.</returns>
+    /// <response code="201">Zwraca nowo utworzonego klienta.</response>
+    /// <response code="400">Zwraca, gdy dane klienta są nieprawidłowe.</response>
     [HttpPost]
     [ProducesResponseType(typeof(Models.Customer), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -81,14 +86,14 @@ public class CustomerController : ControllerBase
     }
 
     /// <summary>
-    /// Updates an existing customer
+    /// Aktualizuje istniejącego klienta.
     /// </summary>
-    /// <param name="id">The ID of the customer to update</param>
-    /// <param name="customer">The updated customer information</param>
-    /// <returns>No content if successful</returns>
-    /// <response code="204">If the customer was successfully updated</response>
-    /// <response code="400">If the ID doesn't match the customer's ID</response>
-    /// <response code="404">If the customer is not found</response>
+    /// <param name="id">Identyfikator klienta do aktualizacji.</param>
+    /// <param name="customer">Zaktualizowane dane klienta.</param>
+    /// <returns>Pustą odpowiedź przy powodzeniu.</returns>
+    /// <response code="204">Zwraca, gdy klient został poprawnie zaktualizowany.</response>
+    /// <response code="400">Zwraca, gdy identyfikator w adresie nie zgadza się z identyfikatorem klienta.</response>
+    /// <response code="404">Zwraca, gdy klient nie został znaleziony.</response>
     [HttpPut("{id:int}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -104,12 +109,12 @@ public class CustomerController : ControllerBase
     }
 
     /// <summary>
-    /// Deletes a specific customer
+    /// Usuwa wskazanego klienta.
     /// </summary>
-    /// <param name="id">The ID of the customer to delete</param>
-    /// <returns>No content if successful</returns>
-    /// <response code="204">If the customer was successfully deleted</response>
-    /// <response code="404">If the customer is not found</response>
+    /// <param name="id">Identyfikator klienta do usunięcia.</param>
+    /// <returns>Pustą odpowiedź przy powodzeniu.</returns>
+    /// <response code="204">Zwraca, gdy klient został poprawnie usunięty.</response>
+    /// <response code="404">Zwraca, gdy klient nie został znaleziony.</response>
     [HttpDelete("{id:int}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
