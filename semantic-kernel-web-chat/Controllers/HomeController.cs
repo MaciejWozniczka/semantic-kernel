@@ -5,9 +5,17 @@ namespace Chat.Controllers;
 /// </summary>
 public class HomeController : Controller
 {
+    private static readonly string[] SmartHomeProductKeywords =
+    [
+        "smarthome pro hub",
+        "smart home pro hub",
+        "pro hub"
+    ];
+
     private const string SystemMessage = """
         You are a friendly AI chatbot that helps users answers questions. Always format response using markdown.
         Choose tools carefully:
+        - For questions about the SmartHome Pro Hub product, always use the search_smarthome_pro_hub tool before answering. Base the answer on the returned snippets and include the citation when it is available.
         - Use the NBP tool only for fiat currency exchange rates from the Polish National Bank, for ISO currency codes like EUR, USD, GBP or CHF.
         - Never use the NBP tool for stock tickers, company symbols, ETFs, crypto, commodities, or market quotes.
         - For stock prices, company tickers, market quotes, finance lookups, web search, or current public information such as "CDR today", prefer SerpApi tools.
@@ -36,6 +44,7 @@ public class HomeController : Controller
         [FromForm] ChatModel model,
         [FromServices] Kernel kernel,
         [FromServices] PromptExecutionSettings promptSettings,
+        [FromServices] SmartHomeProHubSearch smartHomeProHubSearch,
         [FromServices] IWebHostEnvironment environment)
     {
         if (!ModelState.IsValid)
@@ -48,6 +57,7 @@ public class HomeController : Controller
         var history = new ChatHistory(model.ChatHistory);
         var imagePath = await TryResolveImagePathAsync(model.Prompt, environment.ContentRootPath, model.ChatHistory, kernel);
         PromptExecutionSettings effectivePromptSettings = promptSettings;
+        bool isSmartHomeQuestion = IsSmartHomeProductQuestion(model.Prompt!, model.ChatHistory);
 
         if (imagePath is not null)
         {
@@ -68,7 +78,20 @@ public class HomeController : Controller
         else
         {
             model.ChatHistory.AddUserMessage(model.Prompt!);
-            history.AddUserMessage(model.Prompt!);
+
+            if (isSmartHomeQuestion)
+            {
+                IList<SmartHomeProHubSearchResult> searchResults = await smartHomeProHubSearch.SearchAsync(model.Prompt!);
+                history.AddUserMessage(BuildSmartHomeGroundedPrompt(model.Prompt!, searchResults));
+                effectivePromptSettings = new OpenAIPromptExecutionSettings
+                {
+                    Temperature = 0.2
+                };
+            }
+            else
+            {
+                history.AddUserMessage(model.Prompt!);
+            }
         }
 
         var response = await chatService.GetChatMessageContentAsync(history, effectivePromptSettings, kernel);
@@ -77,6 +100,52 @@ public class HomeController : Controller
         model.Prompt = string.Empty;
 
         return PartialView("ChatHistoryPartialView", model);
+    }
+
+    private static bool IsSmartHomeProductQuestion(string prompt, ChatHistory chatHistory)
+    {
+        if (ContainsSmartHomeKeyword(prompt))
+        {
+            return true;
+        }
+
+        return chatHistory
+            .Reverse()
+            .Take(4)
+            .Any(message => !string.IsNullOrWhiteSpace(message.Content) && ContainsSmartHomeKeyword(message.Content));
+    }
+
+    private static bool ContainsSmartHomeKeyword(string content)
+    {
+        return SmartHomeProductKeywords.Any(keyword => content.Contains(keyword, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static string BuildSmartHomeGroundedPrompt(string prompt, IList<SmartHomeProHubSearchResult> searchResults)
+    {
+        var builder = new System.Text.StringBuilder();
+        builder.AppendLine("Answer the user question using only the SmartHome Pro Hub knowledge base snippets below.");
+        builder.AppendLine("If the answer is not present in the snippets, say that directly.");
+        builder.AppendLine("Always include the most relevant citation.");
+        builder.AppendLine();
+        builder.AppendLine($"User question: {prompt}");
+        builder.AppendLine();
+        builder.AppendLine("Knowledge base snippets:");
+
+        if (searchResults.Count == 0)
+        {
+            builder.AppendLine("- No matching snippets were found.");
+            return builder.ToString();
+        }
+
+        for (int index = 0; index < searchResults.Count; index++)
+        {
+            SmartHomeProHubSearchResult result = searchResults[index];
+            builder.AppendLine($"[{index + 1}] Citation: {result.Citation ?? "unknown"}");
+            builder.AppendLine(result.Content ?? string.Empty);
+            builder.AppendLine();
+        }
+
+        return builder.ToString();
     }
 
     private static async Task<string?> TryResolveImagePathAsync(string prompt, string contentRootPath, ChatHistory chatHistory, Kernel kernel)

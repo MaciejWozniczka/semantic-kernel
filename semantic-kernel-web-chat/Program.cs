@@ -1,3 +1,7 @@
+using Azure;
+using Azure.Search.Documents.Indexes;
+using System.Diagnostics.CodeAnalysis;
+
 namespace Chat;
 
 /// <summary>
@@ -9,6 +13,7 @@ public class Program
     /// Konfiguruje usługi, wtyczki i potok HTTP aplikacji.
     /// </summary>
     /// <param name="args">Argumenty przekazane przy uruchomieniu aplikacji.</param>
+    [Experimental("SKEXP0010")]
     public static async Task Main(string[] args)
     {
         var builder = WebApplication.CreateBuilder(args);
@@ -22,9 +27,29 @@ public class Program
         // Rejestruje Semantic Kernel i lokalne wtyczki.
         var kernelBuilder = builder.Services.AddKernel();
 
+        // Rejestruje usługę Azure OpenAI odpowiedzialną za odpowiedzi czatu.
+        builder.Services.AddAzureOpenAIChatCompletion(
+            deploymentName: builder.Configuration.GetValue<string>("AzureOpenAI:DeploymentName")!,
+            endpoint: builder.Configuration.GetValue<string>("AzureOpenAI:Endpoint")!,
+            apiKey: builder.Configuration.GetValue<string>("AzureOpenAI:ApiKey")!);
+
+        // Rejestruje RAG z Azure AI Search.
+        builder.Services.AddAzureOpenAIEmbeddingGenerator(
+            deploymentName: builder.Configuration.GetValue<string>("AzureAISearch:DeploymentName")!,
+            endpoint: builder.Configuration.GetValue<string>("AzureOpenAI:Endpoint")!,
+            apiKey: builder.Configuration.GetValue<string>("AzureOpenAI:ApiKey")!);
+
+        builder.Services.AddSingleton(_ => new SearchIndexClient(
+            endpoint: new Uri(builder.Configuration.GetValue<string>("AzureAISearch:Endpoint")!),
+            credential: new AzureKeyCredential(builder.Configuration.GetValue<string>("AzureAISearch:ApiKey")!)));
+
+        builder.Services.AddAzureAISearchVectorStore();
+        builder.Services.AddTransient<SmartHomeProHubSearch>();
+
         // Dodawanie pluginów
         kernelBuilder.Plugins.AddFromType<GetDateTime>();
         kernelBuilder.Plugins.AddFromType<GetNbpCurrencyRate>();
+        kernelBuilder.Plugins.AddFromType<SmartHomeProHubSearch>();
 
         // Dodawanie serwerów MCP
         await AddFIleSystemMcpServer(kernelBuilder);
@@ -40,12 +65,6 @@ public class Program
             uri: new Uri("https://localhost:7049/swagger/v1/swagger.json"));
 
         kernelBuilder.Plugins.Add(customerPlugin);
-
-        // Rejestruje usługę Azure OpenAI odpowiedzialną za odpowiedzi czatu.
-        builder.Services.AddAzureOpenAIChatCompletion(
-            deploymentName: builder.Configuration.GetValue<string>("AzureOpenAI:DeploymentName")!,
-            endpoint: builder.Configuration.GetValue<string>("AzureOpenAI:Endpoint")!,
-            apiKey: builder.Configuration.GetValue<string>("AzureOpenAI:ApiKey")!);
 
         // Pozwala modelowi wywoływać wiele funkcji równolegle.
         FunctionChoiceBehaviorOptions options = new() { AllowConcurrentInvocation = true };
