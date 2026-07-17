@@ -11,7 +11,7 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "semantic-kernel-web-host", 
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "semantic-kernel-web-chat", "semantic-kernel-web-chat\semantic-kernel-web-chat.csproj", "{3D9C81B4-DDFA-4990-A102-80AD4105FFA1}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "semantic-kernel-web-services", "semantic-kernel-web-services\semantic-kernel-web-services.csproj", "{8DDD0593-6255-494E-9BE1-B663C46959BB}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "semantic-kernel-service-defaults", "semantic-kernel-service-defaults\semantic-kernel-service-defaults.csproj", "{8DDD0593-6255-494E-9BE1-B663C46959BB}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "semantic-kernel-web-customer-api", "semantic-kernel-web-customer-api\semantic-kernel-web-customer-api.csproj", "{4002414C-4AEB-4951-84F7-ED544A5760C6}"
 EndProject

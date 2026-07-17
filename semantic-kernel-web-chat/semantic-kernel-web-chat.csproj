@@ -25,7 +25,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\semantic-kernel-web-services\semantic-kernel-web-services.csproj" />
+    <ProjectReference Include="..\semantic-kernel-service-defaults\semantic-kernel-service-defaults.csproj" />
   </ItemGroup>
 
 </Project>
