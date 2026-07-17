@@ -22,10 +22,15 @@
     <PackageReference Include="Microsoft.SemanticKernel.Connectors.AzureOpenAI" Version="1.68.0" />
     <PackageReference Include="Microsoft.SemanticKernel.Connectors.OpenAI" Version="1.68.0" />
     <PackageReference Include="Microsoft.SemanticKernel.Plugins.OpenApi" Version="1.68.0" />
+    <PackageReference Include="ModelContextProtocol" Version="2.0.0-preview.3" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\semantic-kernel-service-defaults\semantic-kernel-service-defaults.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Folder Include="Data\" />
   </ItemGroup>
 
 </Project>

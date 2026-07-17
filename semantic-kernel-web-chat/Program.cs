@@ -22,8 +22,12 @@ public class Program
         // Rejestruje Semantic Kernel i lokalne wtyczki.
         var kernelBuilder = builder.Services.AddKernel();
 
+        // Dodawanie pluginów
         kernelBuilder.Plugins.AddFromType<GetDateTime>();
         kernelBuilder.Plugins.AddFromType<GetNbpCurrencyRate>();
+
+        // Dodawanie serwerów MCP
+        await AddFIleSystemMcpServer(kernelBuilder);
 
         var customerPlugin = await OpenApiKernelPluginFactory.CreateFromOpenApiAsync(
             pluginName: "customers",
@@ -69,5 +73,19 @@ public class Program
             pattern: "{controller=Home}/{action=Index}");
 
         app.Run();
+    }
+
+    private static async Task AddFIleSystemMcpServer(IKernelBuilder kernelBuilder)
+    {
+        var mcpClient = await McpClient.CreateAsync(new StdioClientTransport(new StdioClientTransportOptions()
+        {
+            Name = "FileSystem",
+            Command = "npx",
+            Arguments = ["-y", "@modelcontextprotocol/server-filesystem", "C:\\Users\\maciej.wozniczka\\source\\private\\semantic-kernel\\semantic-kernel-web-chat\\Data\\"]
+        }));
+
+        var tools = await mcpClient.ListToolsAsync();
+
+        kernelBuilder.Plugins.AddFromFunctions("FileSystem", tools.Select(s => s.AsKernelFunction()));
     }
 }
