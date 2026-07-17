@@ -5,6 +5,14 @@ namespace Chat.Controllers;
 /// </summary>
 public class HomeController : Controller
 {
+    private const string SystemMessage = """
+        You are a friendly AI chatbot that helps users answers questions. Always format response using markdown.
+        Choose tools carefully:
+        - Use the NBP tool only for fiat currency exchange rates from the Polish National Bank, for ISO currency codes like EUR, USD, GBP or CHF.
+        - Never use the NBP tool for stock tickers, company symbols, ETFs, crypto, commodities, or market quotes.
+        - For stock prices, company tickers, market quotes, finance lookups, web search, or current public information such as "CDR today", prefer SerpApi tools.
+        """;
+
     /// <summary>
     /// Wyświetla stronę startową czatu.
     /// </summary>
@@ -12,7 +20,7 @@ public class HomeController : Controller
     [HttpGet]
     public IActionResult Index()
     {
-        var model = new ChatModel(systemMessage: "You are a friendly AI chatbot that helps users answers questions. Always format response using markdown");
+        var model = new ChatModel(systemMessage: SystemMessage);
         return View(model);
     }
 
